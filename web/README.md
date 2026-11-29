@@ -19,6 +19,16 @@ pnpm build
 pnpm start        # 127.0.0.1:3133
 ```
 
+Автозапуск (systemd user, linger включён):
+
+```bash
+systemctl --user enable --now dsync-web.service
+systemctl --user status dsync-web.service
+```
+
+Юнит — `dot_config/systemd/user/dsync-web.service` в dotfiles; включается
+`run_onchange_after_enable-dsync-web.sh` на archlinux-notebook.
+
 Порт 3133 выбран потому, что 3131/3132 заняты awgq-web. Приложение слушает
 только loopback; для доступа из сети нужен `DSYNC_WEB_TOKEN` и обратный прокси
 (не входит в текущую версию).
