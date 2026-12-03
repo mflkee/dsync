@@ -303,7 +303,42 @@ first pull it records each `host:port` fingerprint in
 - `dsync trust ssh list` shows stored fingerprints; `dsync doctor` reports the
   trust state per configured remote (trusted / untrusted-first-contact / mismatch).
 
+## Running on Android (omalauncher, proot)
+
+dsync builds and runs inside [omalauncher](https://github.com/SimonSchubert/omalauncher) —
+an Arch Linux ARM userland under proot, i.e. no systemd, no `CAP_NET_ADMIN` and no
+usable `/dev/net/tun`. Measured on a phone (aarch64, 8 cores):
+
+| Step | Result |
+|---|---|
+| `cargo build --release` | ~4.3 min cold, 21 MB binary |
+| `cargo test --release` | all pass, incl. `tests/quic_e2e.rs` (hub↔client over QUIC on loopback) |
+| local hub + client on `127.0.0.1` | works — loopback UDP is available |
+
+So editing, building, unit tests and loopback integration tests are fine; a phone is a
+usable development machine for dsync.
+
+What does **not** work there is being a live fleet peer:
+
+- WireGuard needs a TUN device and `CAP_NET_ADMIN`, neither of which proot grants.
+- Userspace mode (`NB_USE_NETSTACK_MODE=true` with NetBird, SOCKS5 listener) carries
+  **TCP only** — SSH, git and HTTP work, but the hub speaks QUIC/UDP, so `push`, `pull`
+  and `watch` cannot reach it.
+- ICE cannot enumerate interfaces there either (`netlinkrib: invalid argument`), so peer
+  discovery falls back to relays, which is fragile.
+
+To make a phone a real peer, give it a proper tunnel outside proot — e.g. the NetBird
+Android app (one VPN slot, so it replaces any other VPN) or a plain LAN route — and
+keep the Linux side on that network namespace.
+
+Without systemd, run the loop in a terminal that stays open:
+
+```bash
+dsync watch --interval 900
+```
+
 ## Requirements
+
 
 - Rust 1.80+ to build; git + an SSH server on target machines at runtime.
 - Works on Linux, macOS, Windows.
